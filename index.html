@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La France a Rugi – Finale du Championnat des nations</title>
+
+<style>
+/* ===== 1. COULEURS ===== */
+:root {
+  --bleu:  #1d2a6b;
+  --bleu2: #3b57d1;
+  --rouge: #d6232f;
+  --vert:  #1f7a4d;   /* Springboks */
+  --encre: #101640;
+}
+* { box-sizing: border-box; margin: 0; }
+
+/* Fond blanc, l'affiche est centrée */
+body {
+  min-height: 100vh; min-height: 100dvh; padding: 16px;
+  -webkit-tap-highlight-color: transparent;
+  background: #fff;
+  display: grid; place-items: center;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: var(--encre);
+  
+}
+.scene { perspective: 1000px; }           /* donne de la profondeur à l'effet 3D */
+
+/* ===== 2. LA CARTE : s'incline avec la souris/le doigt ===== */
+.carte {
+  --x: 0; --y: 0;                         /* position du pointeur, de -0.5 à +0.5 */
+  --gx: 50%; --gy: 50%;                   /* position du reflet */
+  width: min(92vw, 440px, calc((100dvh - 32px) * 3508 / 4961));
+  user-select: none; -webkit-user-select: none;
+  transform: rotateX(calc(var(--y) * -9deg)) rotateY(calc(var(--x) * 9deg));
+  transition: transform .6s ease-out;
+  box-shadow: 0 30px 50px -25px rgba(29, 42, 107, .55);
+  cursor: pointer;
+}
+.carte.actif { transition: transform .12s linear; }   /* réaction rapide pendant le mouvement */
+
+.cadre { position: relative; aspect-ratio: 3508 / 4961; overflow: hidden; background: #fff; }
+
+/* L'image "respire" (zoom lent) et se décale à l'opposé du pointeur = effet de profondeur */
+.zoom {
+  position: absolute; inset: 0; opacity: 0;          /* invisible au départ */
+  animation: respire 9s ease-in-out infinite alternate,
+             montre .01s 1.03s forwards;              /* apparaît sous le rideau, à 1,03 s */
+}
+@keyframes montre { to { opacity: 1; } }
+.zoom img {
+  width: 100%; height: 100%; display: block;
+  transform: translate(calc(var(--x) * -14px), calc(var(--y) * -14px));
+  transition: transform .2s ease-out;
+}
+@keyframes respire { from { transform: scale(1.03); } to { transform: scale(1.10); } }
+
+/* Reflet de lumière qui suit le pointeur */
+.reflet {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255,255,255,.35), transparent 45%);
+  mix-blend-mode: soft-light;
+}
+
+/* ===== 3. ENTRÉE : les 3 couleurs montent, couvrent tout, puis se retirent
+   vers le haut en découvrant l'image (bleu, puis blanc, puis rouge) ===== */
+.rideau { position: absolute; inset: 0; display: flex; z-index: 5; pointer-events: none; }
+.bande { flex: 1; transform: scaleY(0); animation: rideau 1.7s cubic-bezier(.7,0,.25,1) forwards; }
+.bande:nth-child(1) { background: var(--bleu);  animation-delay: 0s;   }
+.bande:nth-child(2) { background: #fff;         animation-delay: .15s; box-shadow: inset 0 0 0 1px #dfe3f3; }
+.bande:nth-child(3) { background: var(--rouge); animation-delay: .3s;  }
+@keyframes rideau {
+  0%   { transform: scaleY(0); transform-origin: bottom; }   /* monte depuis le bas */
+  42%  { transform: scaleY(1); transform-origin: bottom; }
+  62%  { transform: scaleY(1); transform-origin: bottom; }   /* pause : tout est tricolore */
+  63%  { transform: scaleY(1); transform-origin: top; }
+  100% { transform: scaleY(0); transform-origin: top; }      /* se retire et révèle l'affiche */
+}
+
+/* ===== 4. LE SCORE DE MATCH (style bandeau TV) ===== */
+.scorebug {
+  position: absolute; left: 50%; bottom: 5%; z-index: 3;
+  translate: -50% 0;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 16px 8px 10px;
+  background: #fff; color: var(--encre);
+  border-bottom: 3px solid var(--rouge);
+  box-shadow: 0 10px 25px rgba(0,0,0,.35);
+  opacity: 0; transform: translateY(30px);
+  transition: opacity .6s ease, transform .6s cubic-bezier(.2,.9,.3,1);
+}
+.scorebug.visible { opacity: 1; transform: none; animation: invite 2.4s ease-in-out .8s infinite; }
+@keyframes invite {
+  0%, 100% { box-shadow: 0 10px 25px rgba(0,0,0,.35), 0 0 0 0 rgba(214,35,47,.55); }
+  50%      { box-shadow: 0 10px 25px rgba(0,0,0,.35), 0 0 0 9px rgba(214,35,47,0); }
+}
+.scorebug:focus-visible { outline: 3px solid var(--bleu2); outline-offset: 3px; }
+.vs { font-size: 13px; font-weight: 800; letter-spacing: .06em; color: var(--rouge); }
+.indice { font-size: 11px; line-height: 1.15; color: #5b6390; border-left: 1px solid #d5d9ec; padding-left: 10px; }
+
+/* Logo d'équipe : l'image recouvre le sigle ; si l'image manque, le sigle reste visible */
+.logo {
+  position: relative; flex: none;
+  width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center;
+  background: #eef1fb; color: var(--bleu); font-size: 10px; font-weight: 800;
+}
+.logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 3px; }
+.logo.grand { width: 52px; height: 52px; font-size: 13px; }
+
+/* ===== 5. LE PANNEAU DÉTAIL (fiche de match) ===== */
+.panneau {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+  max-height: 78%; overflow-y: auto;
+  background: #fff; border-top: 6px solid var(--bleu);
+  transform: translateY(101%);
+  transition: transform .55s cubic-bezier(.2,.9,.3,1);
+}
+.panneau::before {                        /* liseré tricolore en haut */
+  content: ""; display: block; height: 4px; margin-top: -4px;
+  background: linear-gradient(90deg, var(--bleu) 33%, #fff 33% 66%, var(--rouge) 66%);
+}
+.panneau.ouvert { transform: none; }
+.entete { padding: 16px 18px 6px; text-align: center; }
+.entete small { display: block; font-size: 11px; color: #5b6390; margin-bottom: 10px; }
+.resultat { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.resultat .gros { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.resultat .gros.gagnant { color: var(--bleu); }
+.noms { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin: 2px 22px 8px; }
+.fermer { position: absolute; top: 8px; right: 10px; background: none; border: 0; font-size: 24px; color: var(--bleu); cursor: pointer; }
+
+.evenements { list-style: none; padding: 4px 14px 18px; }
+.evenements li {
+  display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center;
+  padding: 8px 4px; border-bottom: 1px solid #e6e9f5; font-size: 13px;
+  opacity: 0; transform: translateX(-16px);
+}
+.panneau.ouvert .evenements li { animation: arrive .4s ease forwards; }
+@keyframes arrive { to { opacity: 1; transform: none; } }
+.minute { font-weight: 800; }
+.evenements li.fra { border-left: 4px solid var(--bleu); padding-left: 8px; }
+.evenements li.adv { border-left: 4px solid var(--vert); padding-left: 8px; }
+.evenements em { display: block; font-style: normal; font-size: 11px; color: #5b6390; }
+.cumul { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--bleu); }
+.note { padding: 0 18px 16px; font-size: 10.5px; color: #8a90b2; }
+
+/* ===== TÉLÉPHONE ===== */
+.panneau { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+@media (max-width: 400px) {
+  .scorebug { gap: 6px; padding: 6px 10px 6px 6px; }
+  .logo { width: 30px; height: 30px; }
+  .indice { font-size: 10px; padding-left: 6px; }
+  .resultat .gros { font-size: 36px; }
+  .evenements li { font-size: 12px; grid-template-columns: 40px 1fr auto; }
+}
+/* ===== EFFET LENTICULAIRE (téléphone uniquement) ===== */
+.lenticulaire { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .lenticulaire {
+    display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 2px, rgba(0,0,0,.08) 2px 4px),
+      linear-gradient(115deg, transparent 20%, rgba(255,80,120,.4) 35%, rgba(255,220,80,.4) 45%,
+                      rgba(80,255,180,.4) 55%, rgba(80,140,255,.4) 65%, transparent 80%);
+    background-size: auto, 250% 100%;
+    background-position: calc(var(--x) * 40px) 0, calc(50% + var(--x) * 100%) 0;
+    mix-blend-mode: overlay;
+    opacity: .6;
+  }
+}
+/* ===== 6. CONFETTIS ===== */
+#confettis { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+
+/* Si l'appareil demande moins de mouvement : on garde l'entrée tricolore,
+   on arrête seulement le zoom lent qui tourne en boucle */
+@media (prefers-reduced-motion: reduce) {
+  .zoom { animation: montre .01s 1.03s forwards !important; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="scene">
+  <main class="carte" id="carte">
+    <div class="cadre" id="cadre">
+
+      <div class="zoom"><img src="affiche.jpg" alt="Affiche : La France a Rugby"></div>
+      <div class="reflet"></div>
+      <div class="lenticulaire"></div>
+
+      <!-- Entrée tricolore -->
+      <div class="rideau"><div class="bande"></div><div class="bande"></div><div class="bande"></div></div>
+
+      <!-- Bandeau de score : c'est lui l'invitation à cliquer -->
+      <div class="scorebug" id="scorebug" role="button" tabindex="0" aria-label="Voir le détail du match">
+        <span class="logo"><b>FRA</b><img src="./images/Logo_Institutionnel_FFR_2019.svg.webp" alt="" onerror="this.remove()"></span>
+        <span class="vs">VS</span>
+        <span class="logo"><b>RSA</b><img src="./images/Logo_South_African_Rugby.svg.webp" alt="" onerror="this.remove()"></span>
+        <span class="indice">Touchez pour<br>voir le score</span>
+      </div>
+
+      <!-- Fiche de match (remplie en JavaScript) -->
+      <section class="panneau" id="panneau" aria-live="polite">
+        <button class="fermer" id="btnFermer" aria-label="Fermer">×</button>
+        <div class="entete">
+          <small>Finale du Championnat des nations · Twickenham · 29 novembre 2026</small>
+          <div class="resultat">
+            <span class="logo grand"><b>FRA</b><img src="./images/Logo_Institutionnel_FFR_2019.svg.webp" alt="" onerror="this.remove()"></span>
+            <span class="gros gagnant" id="scoreFra">0</span>
+            <span class="gros">–</span>
+            <span class="gros" id="scoreAdv">0</span>
+            <span class="logo grand"><b>RSA</b><img src="./images/Logo_South_African_Rugby.svg.webp" alt="" onerror="this.remove()"></span>
+          </div>
+        </div>
+        
+        <ul class="evenements" id="liste"></ul>
+        
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<canvas id="confettis"></canvas>
+
+<script>
+/* ==========================================================
+   A. LES DONNÉES DU MATCH (le seul endroit à modifier)
+   Chaque ligne = un moment de score. Les totaux sont calculés.
+   "~" devant la minute = minute approximative.
+   ========================================================== */
+const evenements = [
+  { minute: "21'",    equipe: "fra", type: "Pénalité",                joueur: "Thomas Ramos",            points: 3 },
+  { minute: "22'",   equipe: "adv", type: "Pénalité",                joueur: "Sacha Feinberg-Mngomezulu", points: 3 },
+  { minute: "25'",   equipe: "fra", type: "Pénalité",                joueur: "Thomas Ramos",            points: 3 },
+  { minute: "27'",    equipe: "fra", type: "Essai + transformation",  joueur: "Théo Attissogbe",         points: 7, detail: "Interception, transfo. T. Ramos" },
+  { minute: "34'",    equipe: "fra", type: "Essai + transformation",  joueur: "Émilien Gailleton",       points: 7, detail: "Transfo. T. Ramos" },
+  { minute: "45'",    equipe: "adv", type: "Essai + transformation",  joueur: "Sacha Feinberg-Mngomezulu", points: 7 },
+  { minute: "49'",    equipe: "fra", type: "Pénalité",                joueur: "Thomas Ramos",            points: 3 },
+  { minute: "55'",    equipe: "adv", type: "Essai + transformation",  joueur: "Damian de Allende",       points: 7, detail: "Transfo. S. Feinberg-Mngomezulu" },
+  { minute: "56'",    equipe: "adv", type: "Essai + transformation",  joueur: "Ethan Hooker",            points: 7, detail: "Transfo. S. Feinberg-Mngomezulu" },
+  { minute: "60'",   equipe: "adv", type: "Essai + transformation",  joueur: "Eben Etzebeth",           points: 7, detail: "Transfo. S. Feinberg-Mngomezulu" },
+  { minute: "69'",    equipe: "fra", type: "Pénalité",                joueur: "Thomas Ramos",            points: 3 },
+  { minute: "72'",    equipe: "fra", type: "Essai + transformation",  joueur: "Charles Ollivon",         points: 7, detail: "Transfo. T. Ramos" },
+  { minute: "78'",   equipe: "adv", type: "Pénalité",                joueur: "Manie Libbok",            points: 3 },
+  { minute: "80'+5",  equipe: "fra", type: "Essai + transformation",  joueur: "Théo Attissogbe",         points: 7, detail: "Transfo. T. Ramos" }
+];
+
+/* ==========================================================
+   B. FICHE DE MATCH : on remplit la liste + calcul du score
+   ========================================================== */
+const panneau = document.getElementById("panneau");
+const liste   = document.getElementById("liste");
+let totalFra = 0, totalAdv = 0;
+
+evenements.forEach((ev, i) => {
+  if (ev.equipe === "fra") totalFra += ev.points; else totalAdv += ev.points;
+
+  const li = document.createElement("li");
+  li.className = ev.equipe;                                // "fra" ou "adv" -> couleur de la bordure
+  li.style.animationDelay = (0.25 + i * 0.07) + "s";       // arrivée en cascade
+  li.innerHTML = `
+    <span class="minute">${ev.minute}</span>
+    <span>${ev.type} – ${ev.joueur}${ev.detail ? `<em>${ev.detail}</em>` : ""}</span>
+    <span class="cumul">${totalFra}–${totalAdv}</span>`;  // score à ce moment-là
+  liste.appendChild(li);
+});
+document.getElementById("scoreFra").textContent = totalFra;
+document.getElementById("scoreAdv").textContent = totalAdv;
+
+/* ==========================================================
+   C. OUVRIR / FERMER
+   Seul le bandeau « voir le score » ouvre la fiche ;
+   la croix, Échap ou un clic sur l'affiche la referment.
+   ========================================================== */
+const cadre = document.getElementById("cadre");
+const scorebug = document.getElementById("scorebug");
+
+function ouvrir(e) {
+  if (panneau.classList.contains("ouvert")) return;
+  panneau.classList.add("ouvert");
+  const r = cadre.getBoundingClientRect();
+  const x = e && e.clientX ? e.clientX : r.left + r.width / 2;
+  const y = e && e.clientY ? e.clientY : r.top + r.height / 2;
+  lancerConfettis(90, x, y);                    // explosion depuis l'endroit du clic
+  compter("scoreFra", totalFra, 1300);          // le score monte de 0 jusqu'au résultat
+  compter("scoreAdv", totalAdv, 1300);
+}
+// Ouverture : SEULEMENT en cliquant sur le bandeau "Touchez pour voir le score"
+scorebug.addEventListener("click", ouvrir);
+// Fermeture : un clic sur l'affiche, en dehors de la fiche
+cadre.addEventListener("click", e => {
+  if (!panneau.contains(e.target) && !scorebug.contains(e.target)) panneau.classList.remove("ouvert");
+});
+document.getElementById("btnFermer").addEventListener("click", () => panneau.classList.remove("ouvert"));
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") panneau.classList.remove("ouvert");
+  if ((e.key === "Enter" || e.key === " ") && e.target === scorebug) { e.preventDefault(); ouvrir(); }
+});
+
+/* ==========================================================
+   D. DYNAMISME : l'affiche s'incline et l'image bouge
+   On calcule la position du pointeur (-0.5 → +0.5) et on la
+   donne au CSS via des variables (--x, --y, --gx, --gy).
+   ========================================================== */
+const carte = document.getElementById("carte");
+carte.addEventListener("pointermove", e => {
+  if (e.pointerType === "touch") return;      // au doigt : on laisse défiler, le gyroscope s'en charge
+  const r = carte.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width  - 0.5;
+  const y = (e.clientY - r.top)  / r.height - 0.5;
+  carte.classList.add("actif");
+  carte.style.setProperty("--x", x);
+  carte.style.setProperty("--y", y);
+  carte.style.setProperty("--gx", (x + 0.5) * 100 + "%");
+  carte.style.setProperty("--gy", (y + 0.5) * 100 + "%");
+});
+carte.addEventListener("pointerleave", () => {
+  carte.classList.remove("actif");
+  ["--x", "--y"].forEach(v => carte.style.setProperty(v, 0));
+  carte.style.setProperty("--gx", "50%"); carte.style.setProperty("--gy", "50%");
+});
+
+/* Téléphone : on incline l'appareil, l'affiche suit (gyroscope).
+   Sur iPhone, l'autorisation se demande au premier toucher. */
+function suivreGyro(e) {
+  if (e.gamma == null) return;
+  const x = Math.max(-1, Math.min(1, e.gamma / 30)) * 0.5;          // gauche / droite
+  const y = Math.max(-1, Math.min(1, (e.beta - 45) / 30)) * 0.5;    // avant / arrière
+  carte.classList.add("actif");
+  carte.style.setProperty("--x", x); carte.style.setProperty("--y", y);
+  carte.style.setProperty("--gx", (x + 0.5) * 100 + "%"); carte.style.setProperty("--gy", (y + 0.5) * 100 + "%");
+}
+const aGyro = "DeviceOrientationEvent" in window;
+if (aGyro && typeof DeviceOrientationEvent.requestPermission === "function") {
+  carte.addEventListener("click", () => {                           // iPhone : demande d'autorisation
+    DeviceOrientationEvent.requestPermission()
+      .then(r => { if (r === "granted") addEventListener("deviceorientation", suivreGyro); })
+      .catch(() => {});
+  }, { once: true });
+} else if (aGyro && matchMedia("(pointer: coarse)").matches) {
+  addEventListener("deviceorientation", suivreGyro);                // Android : direct
+}
+
+/* ==========================================================
+   E. LE SCORE QUI MONTE (compteur animé)
+   ========================================================== */
+function compter(id, valeur, duree) {
+  const el = document.getElementById(id);
+  const debut = performance.now();
+  (function pas(t) {
+    const p = Math.min((t - debut) / duree, 1);
+    el.textContent = Math.round(valeur * p);
+    if (p < 1) requestAnimationFrame(pas);
+  })(debut);
+}
+
+/* ==========================================================
+   F. CONFETTIS (canvas)
+   Sans x/y : pluie depuis le haut. Avec x/y : explosion.
+   ========================================================== */
+const canvas = document.getElementById("confettis");
+const ctx = canvas.getContext("2d");
+const couleurs = ["#1d2a6b", "#3b57d1", "#d6232f", "#ff6a73", "#ffffff"];
+let confettis = [], enCours = false;
+
+function ajuster() { canvas.width = innerWidth; canvas.height = innerHeight; }
+ajuster(); addEventListener("resize", ajuster);
+
+function lancerConfettis(n, x, y) {
+  const explosion = x !== undefined;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 7;
+    confettis.push({
+      x: explosion ? x : Math.random() * canvas.width,
+      y: explosion ? y : -20 - Math.random() * canvas.height * 0.4,
+      vx: explosion ? Math.cos(a) * v : -1.5 + Math.random() * 3,
+      vy: explosion ? Math.sin(a) * v - 4 : 2 + Math.random() * 4,
+      g:  explosion ? 0.18 : 0.02,                         // gravité
+      w: 6 + Math.random() * 7, h: 10 + Math.random() * 9,
+      angle: Math.random() * 6, va: -0.25 + Math.random() * 0.5,
+      couleur: couleurs[Math.floor(Math.random() * couleurs.length)]
+    });
+  }
+  if (!enCours) { enCours = true; animer(); }
+}
+
+function animer() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  confettis.forEach(c => {
+    c.vy += c.g; c.vx *= 0.99; c.x += c.vx; c.y += c.vy; c.angle += c.va;
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.angle);
+    ctx.fillStyle = c.couleur; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    if (c.couleur === "#ffffff") { ctx.strokeStyle = "#c9cfe6"; ctx.strokeRect(-c.w / 2, -c.h / 2, c.w, c.h); }
+    ctx.restore();
+  });
+  confettis = confettis.filter(c => c.y < canvas.height + 30);
+  if (confettis.length) requestAnimationFrame(animer); else enCours = false;
+}
+
+/* ==========================================================
+   G. SÉQUENCE D'ENTRÉE
+   1) les couleurs montent puis se retirent (CSS, ~1,9 s)
+   2) confettis  3) le bandeau d'invitation apparaît (score caché jusqu'au clic)
+   ========================================================== */
+setTimeout(() => lancerConfettis(170), 1700);
+setTimeout(() => {
+  scorebug.classList.add("visible");           // le bandeau d'invitation apparaît (sans score)
+}, 2000);
+</script>
+</body>
+</html>
